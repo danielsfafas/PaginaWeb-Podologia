@@ -1,0 +1,103 @@
+{
+  "project_name": "PodoclinicAM",
+  "theme": "light",
+  "archetype": "Organic & Earthy",
+  "reasoning": "A podiatry clinic needs to evoke trust, calm, and cleanliness. An Organic & Earthy archetype with a light theme provides a grounded, sterile yet warm environment that avoids the coldness of traditional medical tech and the overused 'saas blue'.",
+  "colors": {
+    "background": "#F9F9F7",
+    "surface": "#FFFFFF",
+    "primary": {
+      "DEFAULT": "#234138",
+      "foreground": "#FFFFFF",
+      "hover": "#2C5146"
+    },
+    "secondary": {
+      "DEFAULT": "#8CA798",
+      "foreground": "#1A2320"
+    },
+    "accent": {
+      "DEFAULT": "#C36A5B",
+      "foreground": "#FFFFFF"
+    },
+    "text": {
+      "main": "#1A2320",
+      "muted": "#5C6A64"
+    },
+    "border": "#E4E9E6",
+    "status": {
+      "success": "#4A7C59",
+      "error": "#C36A5B",
+      "warning": "#D69F4C"
+    }
+  },
+  "typography": {
+    "heading_font": "Outfit",
+    "body_font": "Manrope",
+    "scale": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-none",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight",
+      "h3": "text-xl sm:text-2xl",
+      "h4": "text-lg sm:text-xl font-medium",
+      "body": "text-base leading-relaxed",
+      "small": "text-sm tracking-wide"
+    }
+  },
+  "spacing_and_layout": {
+    "philosophy": "Generous Spacing. Avoid cramped layouts. Containers must have p-6, p-8 or p-12.",
+    "grid_system": "Use bento grid principles for marketing features and strict Control Room grids for dashboard.",
+    "container_radius": "rounded-2xl for main cards, rounded-xl for inner elements (concentric)",
+    "shadows": "Ambient shadows only: shadow-[0_8px_32px_rgba(35,65,56,0.06)]"
+  },
+  "surfaces": {
+    "headers": "Solid background (bg-white/95) with a hard bottom border (border-b border-border/40). No glassmorphism as it feels too cold/refractive for medical apps.",
+    "cards": "Flat background, 1px subtle border, no heavy drop shadows. Hover states should feature slight lift (-translate-y-1) and shadow-lg.",
+    "inputs": "Solid fill or crisp border. bg-white border border-border focus:ring-2 focus:ring-primary/20"
+  },
+  "components": {
+    "buttons": "Rounded-full for main CTA, rounded-lg for secondary/dashboard buttons. Font medium, hover states must lighten the background.",
+    "shadcn_overrides": [
+      "Card: Remove default shadow, add 1px border-border, p-6 or p-8.",
+      "Input: h-12 (generous), rounded-lg.",
+      "Table: Clean borders, generous padding (py-4) per cell, muted text for headers.",
+      "Dialog: rounded-2xl, strict padding."
+    ]
+  },
+  "icons": {
+    "library": "@phosphor-icons/react",
+    "weight": "regular",
+    "usage": "Use for clear signposting in navigation and dashboards. Do not overuse."
+  },
+  "media": {
+    "logo": "https://customer-assets.emergentagent.com/job_b4b171bf-a957-41aa-a103-fc3ac15c898d/artifacts/jwcnyg2y_logo_Podologo.png",
+    "images": {
+      "hero_background": "https://images.unsplash.com/photo-1758654859934-2a03792260a0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwxfHxwb2RpYXRyaXN0JTIwZm9vdCUyMGNsaW5pYyUyMHBhdGllbnR8ZW58MHx8fHwxNzc1NDgwNzE2fDA&ixlib=rb-4.1.0&q=85",
+      "hero_description": "Doctor examining a patient's foot.",
+      "clinic_interior": "https://images.unsplash.com/photo-1648775507324-b48dd3791fa5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MjJ8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBjbGluaWMlMjByZWNlcHRpb24lMjBsaWdodCUyMHdvb2QlMjBwbGFudHN8ZW58MHx8fHwxNzc1NDgwNzE2fDA&ixlib=rb-4.1.0&q=85",
+      "treatment_1": "https://images.unsplash.com/photo-1700760933941-3a06a28fbf47?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHw0fHxmb290JTIwY2FyZSUyMG1hc3NhZ2UlMjBzcGElMjBtZWRpY2luZXxlbnwwfHx8fDE3NzU0ODA3MDJ8MA&ixlib=rb-4.1.0&q=85",
+      "treatment_2": "https://images.unsplash.com/photo-1633526543913-d30e3c230d1f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwxfHxmb290JTIwY2FyZSUyMG1hc3NhZ2UlMjBzcGElMjBtZWRpY2luZXxlbnwwfHx8fDE3NzU0ODA3MDJ8MA&ixlib=rb-4.1.0&q=85"
+    }
+  },
+  "pages_and_layout": {
+    "public_homepage": {
+      "structure": [
+        "Header: Logo left, Nav center (Catalog, Reviews, Contact), CTA right (Book Appointment). Solid white background.",
+        "Hero Section: Asymmetrical layout (Tetris Grid). Large Outfit H1. Primary CTA. Image overlay max black/30 if over photo.",
+        "About/Info: Clinic hours, location, contact. Subtle sage background.",
+        "Product Catalog: Grid-cols-1 md:grid-cols-3. Clean image cards with price tags.",
+        "Booking Section: Integrated Shadcn calendar. Clean form (Name, Email, Phone, Reason).",
+        "Reviews: Marquee or Bento grid of approved star ratings.",
+        "Footer: Large typography, deep forest green background, white text."
+      ]
+    },
+    "admin_dashboard": {
+      "structure": [
+        "Sidebar: Clean nav items (Products, Schedule, Appointments, Reviews). Use Phosphor icons.",
+        "Main Content: Control Room Grid. Top cards for stats. Shadcn Data Tables for list views.",
+        "Forms: Clean modals/dialogs for editing products, approving reviews, and setting exception dates."
+      ]
+    }
+  },
+  "testing_attributes": {
+    "requirement": "All interactive elements MUST include data-testid attribute in kebab-case."
+  }
+}
