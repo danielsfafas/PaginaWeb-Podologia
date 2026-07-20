@@ -1,0 +1,2 @@
+# Datos locales de MongoDB (Docker volumen ./data/mongodb)
+/data/

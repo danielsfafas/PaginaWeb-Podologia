@@ -1,0 +1,78 @@
+# Stack con imágenes publicadas en Docker Hub (sin construir localmente).
+#
+# Despliegue actual: EC2 (Fedora Linux), IP pública 3.141.107.162
+#   Sitio:  http://3.141.107.162
+#   API:    http://3.141.107.162:8000
+#
+# Uso en el servidor:
+#   docker compose -f docker-compose.hub.yml pull
+#   docker compose -f docker-compose.hub.yml up -d
+#
+# Security Group / firewall: permitir TCP 80 (y 8000 si pruebas el API).
+# Frontend: la imagen debe incluir nginx que hace proxy de /api al servicio backend
+# (ver frontend/nginx.conf). REACT_APP_BACKEND_URL vacío en build => el navegador usa
+# http://TU_IP/api... sin depender de la IP en el JS (cambia EC2 sin reconstruir).
+# Opcional: REACT_APP_BACKEND_URL=http://IP:8000 si no quieres usar el proxy.
+#
+# Puedes sobreescribir CORS/FRONTEND con un .env junto a este archivo.
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: podoclinic-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: podoclinic_db
+    volumes:
+      - mongodb_data:/data/db
+      - ./backend/mongo-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - podoclinic
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  backend:
+    image: danielortegalozano/podoclinicam-backend:latest
+    container_name: podoclinic-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      DB_NAME: podoclinic_db
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-en-produccion}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@podoclinicam.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-PodoAdmin2024!}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://3.141.107.162,http://3.141.107.162:80,http://3.141.107.162:8000,http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80,http://localhost:8000,http://127.0.0.1:8000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://3.141.107.162}
+      PRODUCT_IMAGES_DIR: /app/product-images
+    volumes:
+      - product_images:/app/product-images
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - podoclinic
+
+  frontend:
+    image: danielortegalozano/podoclinicam-frontend:latest
+    container_name: podoclinic-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - podoclinic
+
+volumes:
+  mongodb_data:
+  product_images:
+
+networks:
+  podoclinic:
+    driver: bridge

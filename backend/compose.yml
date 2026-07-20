@@ -1,0 +1,20 @@
+# Solo MongoDB para desarrollo local (PodoclinicAM).
+# Uso (desde backend/): docker compose -f compose.yml up -d
+#
+# Stack completo (Mongo + API + frontend): desde la raíz del repo usar ../docker-compose.yml
+#   cd .. && docker compose up --build
+#
+# Datos: ./data/mongodb | Scripts mongo-init solo la primera vez con volumen vacío.
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: podoclinic-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: podoclinic_db
+    volumes:
+      - ./data/mongodb:/data/db
+      - ./mongo-init:/docker-entrypoint-initdb.d:ro

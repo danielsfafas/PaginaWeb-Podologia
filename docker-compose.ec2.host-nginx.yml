@@ -1,0 +1,7 @@
+# Solo si usas nginx TLS en el HOST (autofirmado o proxy a 9080). No combinar con ec2.tls.yml.
+#   docker compose -f docker-compose.ec2.yml -f docker-compose.ec2.host-nginx.yml up -d frontend
+
+services:
+  frontend:
+    ports:
+      - "127.0.0.1:9080:80"

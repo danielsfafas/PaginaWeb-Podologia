@@ -20,11 +20,9 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table';
-import { getProducts, createProduct, updateProduct, deleteProduct, uploadProductImage } from '../lib/api';
+import { getProducts, createProduct, updateProduct, deleteProduct, uploadProductImage, getPublicApiOrigin } from '../lib/api';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2, Upload, Image } from 'lucide-react';
-
-const API_URL = process.env.REACT_APP_BACKEND_URL;
 
 export default function AdminProducts() {
   const [products, setProducts] = useState([]);
@@ -33,6 +31,7 @@ export default function AdminProducts() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
+  const [imageFile, setImageFile] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -65,10 +64,12 @@ export default function AdminProducts() {
       is_active: true
     });
     setEditingProduct(null);
+    setImageFile(null);
   };
 
   const handleEdit = (product) => {
     setEditingProduct(product);
+    setImageFile(null);
     setFormData({
       name: product.name,
       description: product.description,
@@ -88,14 +89,26 @@ export default function AdminProducts() {
         price: parseFloat(formData.price)
       };
       
+      let productIdAfterSave;
       if (editingProduct) {
         await updateProduct(editingProduct.id, productData);
+        productIdAfterSave = editingProduct.id;
         toast.success('Producto actualizado');
       } else {
-        await createProduct(productData);
+        const created = await createProduct(productData);
+        productIdAfterSave = created.id;
         toast.success('Producto creado');
       }
-      
+
+      if (imageFile && productIdAfterSave) {
+        try {
+          await uploadProductImage(productIdAfterSave, imageFile);
+          toast.success('Imagen guardada');
+        } catch {
+          toast.error('No se pudo guardar la imagen; el producto sí quedó registrado');
+        }
+      }
+
       setDialogOpen(false);
       resetForm();
       loadProducts();
@@ -224,6 +237,21 @@ export default function AdminProducts() {
                 />
                 <Label htmlFor="is_active">Producto activo</Label>
               </div>
+              <div>
+                <Label htmlFor="product-image">Imagen (opcional)</Label>
+                <Input
+                  id="product-image"
+                  key={editingProduct?.id ?? 'new-product'}
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  className="mt-1 cursor-pointer"
+                  onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                  data-testid="product-input-image"
+                />
+                {imageFile ? (
+                  <p className="text-xs text-muted-foreground mt-1">{imageFile.name}</p>
+                ) : null}
+              </div>
               <Button
                 type="submit"
                 className="w-full rounded-full"
@@ -264,7 +292,7 @@ export default function AdminProducts() {
                       <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-sage-50">
                         {product.image_url ? (
                           <img
-                            src={`${API_URL}${product.image_url}`}
+                            src={`${getPublicApiOrigin()}${product.image_url}`}
                             alt={product.name}
                             className="w-full h-full object-cover"
                           />

@@ -8,9 +8,10 @@ import { Textarea } from '../components/ui/textarea';
 import { Calendar } from '../components/ui/calendar';
 import { getAvailableSlots, createAppointment, getSchedule } from '../lib/api';
 import { CheckCircle, Clock, CalendarIcon, User, Mail, Phone, FileText } from 'lucide-react';
-import { format, addDays, isBefore, startOfDay } from 'date-fns';
+import { format, addDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { calendarDayKeyInClinic, todayYmdInClinic } from '../lib/clinicTime';
 
 export default function BookingPage() {
   const navigate = useNavigate();
@@ -40,6 +41,9 @@ export default function BookingPage() {
         setSchedule(data);
       } catch (error) {
         console.error('Error loading schedule:', error);
+        toast.error(
+          'No se pudo cargar el calendario de la clínica. Comprueba que el sitio pueda acceder al servidor (misma dirección, pestaña de red).'
+        );
       }
     };
     loadSchedule();
@@ -50,7 +54,7 @@ export default function BookingPage() {
       if (!selectedDate) return;
       setLoadingSlots(true);
       try {
-        const dateStr = format(selectedDate, 'yyyy-MM-dd');
+        const dateStr = calendarDayKeyInClinic(selectedDate);
         const data = await getAvailableSlots(dateStr);
         setAvailableSlots(data.slots || []);
         setSlotsAvailable(data.available);
@@ -58,6 +62,12 @@ export default function BookingPage() {
       } catch (error) {
         console.error('Error loading slots:', error);
         setAvailableSlots([]);
+        setSlotsAvailable(false);
+        setSlotsReason(
+          error.response?.data?.detail ||
+            'Sin conexión con el servidor. Si acabas de desplegar, asegúrate de usar la imagen nueva del frontend (proxy /api en nginx).'
+        );
+        toast.error('No se pudieron cargar los horarios.');
       } finally {
         setLoadingSlots(false);
       }
@@ -66,8 +76,8 @@ export default function BookingPage() {
   }, [selectedDate]);
 
   const isDateDisabled = (date) => {
-    const today = startOfDay(new Date());
-    if (isBefore(date, today)) return true;
+    const ymd = calendarDayKeyInClinic(date);
+    if (ymd && ymd < todayYmdInClinic()) return true;
     if (!schedule) return false;
     const dayOfWeek = date.getDay();
     const isoDay = dayOfWeek === 0 ? 7 : dayOfWeek;
@@ -75,6 +85,8 @@ export default function BookingPage() {
   };
 
   const handleDateSelect = (date) => {
+    // react-day-picker puede llamar onSelect(undefined) al re-pulsar el día; no borrar la selección.
+    if (!date) return;
     setSelectedDate(date);
     setSelectedTime(null);
     setStep(2);
@@ -99,14 +111,19 @@ export default function BookingPage() {
     
     setSubmitting(true);
     try {
+      const emailTrim = formData.patient_email.trim();
       const appointmentData = {
         ...formData,
-        date: format(selectedDate, 'yyyy-MM-dd'),
+        ...(emailTrim ? { patient_email: emailTrim } : {}),
+        date: calendarDayKeyInClinic(selectedDate),
         time: selectedTime
       };
+      if (!emailTrim) {
+        delete appointmentData.patient_email;
+      }
       await createAppointment(appointmentData);
       setSuccess(true);
-      toast.success('¡Cita agendada exitosamente!');
+      toast.success('Solicitud registrada. Espera la confirmación del administrador.');
     } catch (error) {
       const message = error.response?.data?.detail || 'Error al agendar la cita';
       toast.error(message);
@@ -133,7 +150,7 @@ export default function BookingPage() {
                 <p><strong>Paciente:</strong> {formData.patient_name}</p>
               </div>
               <p className="text-muted-foreground text-sm">
-                Recibirás un correo de confirmación. Te esperamos.
+                El administrador revisará tu solicitud. Si indicaste teléfono, te enviaremos un WhatsApp cuando la cita quede confirmada.
               </p>
               <Button onClick={() => navigate('/')} className="rounded-full" data-testid="back-home-btn">
                 Volver al Inicio
@@ -185,6 +202,7 @@ export default function BookingPage() {
             <CardContent>
               <Calendar
                 mode="single"
+                required
                 selected={selectedDate}
                 onSelect={handleDateSelect}
                 disabled={isDateDisabled}
@@ -276,7 +294,7 @@ export default function BookingPage() {
                   </div>
                   <div>
                     <Label htmlFor="patient_email" className="flex items-center gap-1 mb-1">
-                      <Mail className="w-3 h-3" /> Email *
+                      <Mail className="w-3 h-3" /> Email (opcional)
                     </Label>
                     <Input
                       id="patient_email"
@@ -284,7 +302,6 @@ export default function BookingPage() {
                       type="email"
                       value={formData.patient_email}
                       onChange={handleInputChange}
-                      required
                       placeholder="tu@email.com"
                       className="h-11"
                       data-testid="input-email"

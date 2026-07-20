@@ -1,27 +1,52 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import {
+  apiClient,
+  getApiBase,
+  registerAuthSessionHandlers,
+  applyAccessTokenToStorage,
+  resetSessionExpiredFlag,
+} from '../lib/api';
 
 const AuthContext = createContext(null);
 
-const API = process.env.REACT_APP_BACKEND_URL + '/api';
+const API = getApiBase();
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(localStorage.getItem('token'));
 
+  const applyAccessToken = useCallback((newToken) => {
+    const t = applyAccessTokenToStorage(newToken);
+    setToken(t || null);
+    return t;
+  }, []);
+
+  useEffect(() => {
+    registerAuthSessionHandlers({
+      onTokenRefreshed: (newToken) => {
+        applyAccessToken(newToken);
+      },
+      onSessionExpired: () => {
+        setUser(null);
+        setToken(null);
+      },
+    });
+  }, [applyAccessToken]);
+
   const checkAuth = useCallback(async () => {
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
     try {
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const response = await axios.get(`${API}/auth/me`, {
-        withCredentials: true,
-        headers
-      });
+      const response = await apiClient.get(`${API}/auth/me`);
       setUser(response.data);
     } catch {
       setUser(null);
       setToken(null);
-      localStorage.removeItem('token');
+      applyAccessTokenToStorage(null);
     } finally {
       setLoading(false);
     }
@@ -31,12 +56,15 @@ export function AuthProvider({ children }) {
     checkAuth();
   }, [checkAuth]);
 
-  const login = async (email, password) => {
-    const response = await axios.post(`${API}/auth/login`, { email, password }, { withCredentials: true });
+  const login = async (loginField, password) => {
+    resetSessionExpiredFlag();
+    const response = await apiClient.post(`${API}/auth/login`, {
+      login: loginField,
+      password,
+    });
     const { token: newToken, ...userData } = response.data;
     if (newToken) {
-      localStorage.setItem('token', newToken);
-      setToken(newToken);
+      applyAccessToken(newToken);
     }
     setUser(userData);
     return userData;
@@ -44,13 +72,13 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     try {
-      await axios.post(`${API}/auth/logout`, {}, { withCredentials: true });
+      await apiClient.post(`${API}/auth/logout`, {});
     } catch {
       // Ignore errors
     }
     setUser(null);
     setToken(null);
-    localStorage.removeItem('token');
+    applyAccessTokenToStorage(null);
   };
 
   const getAuthHeaders = () => {
@@ -58,7 +86,9 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, checkAuth, getAuthHeaders, token }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, logout, checkAuth, getAuthHeaders, token, applyAccessToken }}
+    >
       {children}
     </AuthContext.Provider>
   );

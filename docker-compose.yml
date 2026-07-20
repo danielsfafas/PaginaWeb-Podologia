@@ -1,0 +1,108 @@
+# Stack completo: MongoDB (índices + seed inicial), API FastAPI, frontend estático (nginx).
+#
+# Uso (desde esta carpeta PaginaWeb-Podologia):
+#   docker compose up --build
+#
+# URLs:
+#   - Sitio: http://localhost
+#   - API:   http://localhost:8000
+#
+# Los scripts en backend/mongo-init solo corren la primera vez (volumen vacío).
+# Para reiniciar la BD: docker compose down -v  (borra datos)
+#
+# Imágenes locales se etiquetan para Docker Hub (push directo tras el build):
+#   docker compose build
+#   docker push danielortegalozano/podoclinicam-backend:latest
+#   docker push danielortegalozano/podoclinicam-frontend:latest
+# Opcional: export DOCKER_REGISTRY=otrousuario
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: podoclinic-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: podoclinic_db
+    volumes:
+      - mongodb_data:/data/db
+      - ./backend/mongo-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - podoclinic
+    # healthcheck desactivado para evitar conexiones periódicas de mongosh en logs
+
+  backend:
+    image: podoclinicam-backend:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: podoclinic-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      DB_NAME: podoclinic_db
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-en-produccion}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@podoclinicam.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-PodoAdmin2024!}
+      # Super admin: login por nombre de usuario o correo. En producción, define contraseña segura por entorno.
+      SUPER_ADMIN_USERNAME: ${SUPER_ADMIN_USERNAME:-dortega}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-dortega@podoclinicam.local}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-Daniel.260788}
+      SUPER_ADMIN_NAME: ${SUPER_ADMIN_NAME:-Super administrador}
+      CORS_ORIGINS: http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80,http://localhost:8000,http://127.0.0.1:8000
+      FRONTEND_URL: http://localhost
+      PRODUCT_IMAGES_DIR: /app/product-images
+      # Imágenes del sitio (hero/logo/sección): por defecto /app/product-images/site-public
+      CLINIC_SITE_IMAGES_DIR: ${CLINIC_SITE_IMAGES_DIR:-/app/product-images/site-public}
+      # wa-node-bridge escucha en el host :8787; desde el contenedor del API 127.0.0.1 no sirve (es el propio contenedor).
+      WA_BRIDGE_URL: ${WA_BRIDGE_URL:-http://host.docker.internal:8787}
+      WA_BOOKING_WHATSAPP_ENABLED: ${WA_BOOKING_WHATSAPP_ENABLED:-1}
+      APPOINTMENT_REMINDER_ENABLED: ${APPOINTMENT_REMINDER_ENABLED:-1}
+      APPOINTMENT_REMINDER_MINUTES_BEFORE: ${APPOINTMENT_REMINDER_MINUTES_BEFORE:-120}
+      APPOINTMENT_REMINDER_CHECK_INTERVAL_SEC: ${APPOINTMENT_REMINDER_CHECK_INTERVAL_SEC:-60}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost}
+      GOOGLE_CALENDAR_ENABLED: ${GOOGLE_CALENDAR_ENABLED:-1}
+      GOOGLE_CALENDAR_SERVICE_ACCOUNT_FILE: ${GOOGLE_CALENDAR_SERVICE_ACCOUNT_FILE:-/app/google-calendar-sa.json}
+      GOOGLE_CALENDAR_ID: ${GOOGLE_CALENDAR_ID:-podoclinicam@gmail.com}
+      CALENDAR_TIMEZONE: ${CALENDAR_TIMEZONE:-America/Mexico_City}
+      CALENDAR_EVENT_DURATION_MINUTES: ${CALENDAR_EVENT_DURATION_MINUTES:-60}
+      PODOCLINIC_INTERNAL_SYNC_TOKEN: ${PODOCLINIC_INTERNAL_SYNC_TOKEN:-podoclinic-internal-sync-token-local}
+      WHATSAPP_WORKER_INTERNAL_URL: ${WHATSAPP_WORKER_INTERNAL_URL:-http://host.docker.internal:8080}
+    volumes:
+      - product_images:/app/product-images
+      - ../../whatsapp-qr-bridge/google-calendar-sa.json:/app/google-calendar-sa.json:ro
+    depends_on:
+      - mongodb
+    networks:
+      - podoclinic
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend:
+    image: podoclinicam-frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Vacío: nginx en el frontend enruta /api -> backend (mismo host :80 en el navegador).
+        REACT_APP_BACKEND_URL: ${REACT_APP_BACKEND_URL:-}
+        REACT_APP_CALENDAR_SYNC_MS: ${REACT_APP_CALENDAR_SYNC_MS:-30000}
+    container_name: podoclinic-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - podoclinic
+
+volumes:
+  mongodb_data:
+  product_images:
+
+networks:
+  podoclinic:
+    driver: bridge

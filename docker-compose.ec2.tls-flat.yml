@@ -1,0 +1,13 @@
+# Variante TLS: certificados copiados sin symlinks (prepare-ssl-for-docker.sh).
+# Compatible con la imagen actual que busca /etc/nginx/ssl/fullchain.pem
+#
+#   sudo bash deploy/ec2-https/prepare-ssl-for-docker.sh
+#   docker compose -f docker-compose.ec2.yml -f docker-compose.ec2.tls-flat.yml up -d --force-recreate frontend
+
+services:
+  frontend:
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /opt/podoclinic-ssl:/etc/nginx/ssl:ro

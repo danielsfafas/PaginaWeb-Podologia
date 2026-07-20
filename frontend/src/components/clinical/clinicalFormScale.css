@@ -1,0 +1,68 @@
+/* Escala de tipografía scoped al formulario de historia clínica (A / A+ / A++). */
+.clinical-form-root {
+  --hc-font-scale: 1;
+}
+
+.clinical-form-root .text-xs {
+  font-size: calc(0.75rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root .text-sm {
+  font-size: calc(0.875rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root .text-base {
+  font-size: calc(1rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root .text-lg {
+  font-size: calc(1.125rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root .text-xl {
+  font-size: calc(1.25rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root .text-2xl {
+  font-size: calc(1.5rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root label {
+  font-size: calc(0.875rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root input,
+.clinical-form-root textarea,
+.clinical-form-root select,
+.clinical-form-root [role='combobox'] {
+  font-size: calc(0.875rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root textarea {
+  min-height: calc(3.75rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.clinical-form-root [role='combobox'] {
+  min-height: calc(2.25rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root .h-9 {
+  height: calc(2.25rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root .h-11 {
+  height: calc(2.75rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root .min-h-\[4rem\] {
+  min-height: calc(4rem * var(--hc-font-scale, 1));
+}
+
+.clinical-form-root .min-h-\[60px\] {
+  min-height: calc(60px * var(--hc-font-scale, 1));
+}
+
+.clinical-form-select-content [role='option'] {
+  font-size: inherit;
+}

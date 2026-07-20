@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent } from '../components/ui/card';
-import { getProducts } from '../lib/api';
-
-const API_URL = process.env.REACT_APP_BACKEND_URL;
+import { getProducts, getPublicApiOrigin } from '../lib/api';
 
 export default function ProductsPage() {
   const [products, setProducts] = useState([]);
@@ -83,7 +81,7 @@ export default function ProductsPage() {
               >
                 {product.image_url ? (
                   <img
-                    src={`${API_URL}${product.image_url}`}
+                    src={`${getPublicApiOrigin()}${product.image_url}`}
                     alt={product.name}
                     className="w-full h-56 object-cover"
                   />

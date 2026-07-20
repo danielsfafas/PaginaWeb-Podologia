@@ -1,0 +1,16 @@
+# HTTPS en el contenedor frontend (Let's Encrypt).
+# Monta TODO /etc/letsencrypt: los .pem en live/ son symlinks a archive/.
+#
+#   docker compose -f docker-compose.ec2.yml -f docker-compose.ec2.tls.yml up -d --force-recreate frontend
+#
+# Requiere imagen frontend con docker-entrypoint-podoclinic (frontend/Dockerfile).
+
+services:
+  frontend:
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SSL_DOMAIN: ${SSL_DOMAIN:-podologia.danysolutions.online}
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro

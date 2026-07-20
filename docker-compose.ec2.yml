@@ -1,0 +1,102 @@
+# Stack Podología para EC2 (imágenes Docker Hub).
+# HTTPS: certificado autofirmado en nginx del HOST (no dentro del contenedor frontend).
+#
+# 1) docker compose -f docker-compose.ec2.yml pull && docker compose -f docker-compose.ec2.yml up -d
+# 2) En la EC2:
+#      sudo bash deploy/ec2-https/setup-selfsigned-ssl.sh 3.147.93.172
+#      sudo bash deploy/ec2-https/install-host-nginx.sh
+# 3) Security Group: abrir 443 (y 80 si quieres redirección HTTP→HTTPS).
+#
+# El frontend queda en 127.0.0.1:80; el host nginx en :443 proxy → 127.0.0.1:80.
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: podoclinic-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: podoclinic_db
+    volumes:
+      - mongodb_data:/data/db
+      - ./backend/mongo-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - podoclinic
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  backend:
+    image: danielortegalozano/podoclinicam-backend:latest
+    container_name: podoclinic-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      DB_NAME: podoclinic_db
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-en-produccion}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@podoclinicam.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-PodoAdmin2024!}
+      SUPER_ADMIN_USERNAME: ${SUPER_ADMIN_USERNAME:-dortega}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-dortega@podoclinicam.local}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD}
+      SUPER_ADMIN_NAME: ${SUPER_ADMIN_NAME:-Super administrador}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://podologia.danysolutions.online,http://podologia.danysolutions.online,https://3.147.93.172,http://3.147.93.172,http://localhost,http://127.0.0.1}
+      FRONTEND_URL: ${FRONTEND_URL:-https://podologia.danysolutions.online}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://podologia.danysolutions.online}
+      PRODUCT_IMAGES_DIR: /app/product-images
+      CLINIC_SITE_IMAGES_DIR: ${CLINIC_SITE_IMAGES_DIR:-/app/product-images/site-public}
+      CLINICAL_ATTACHMENTS_DIR: /app/clinical-attachments
+      WA_BRIDGE_URL: ${WA_BRIDGE_URL:-http://wa-node-bridge:8787}
+      WA_BRIDGE_TOKEN: ${WA_BRIDGE_TOKEN:-podoclinic-wa-bridge-token-local}
+      WA_BOOKING_WHATSAPP_ENABLED: ${WA_BOOKING_WHATSAPP_ENABLED:-1}
+      APPOINTMENT_REMINDER_ENABLED: ${APPOINTMENT_REMINDER_ENABLED:-1}
+      APPOINTMENT_REMINDER_MINUTES_BEFORE: ${APPOINTMENT_REMINDER_MINUTES_BEFORE:-120}
+      APPOINTMENT_REMINDER_CHECK_INTERVAL_SEC: ${APPOINTMENT_REMINDER_CHECK_INTERVAL_SEC:-60}
+      GOOGLE_CALENDAR_ENABLED: ${GOOGLE_CALENDAR_ENABLED:-1}
+      GOOGLE_CALENDAR_SERVICE_ACCOUNT_FILE: ${GOOGLE_CALENDAR_SERVICE_ACCOUNT_FILE:-/app/google-calendar-sa.json}
+      GOOGLE_CALENDAR_ID: ${GOOGLE_CALENDAR_ID:-podoclinicam@gmail.com}
+      CALENDAR_TIMEZONE: ${CALENDAR_TIMEZONE:-America/Mexico_City}
+      CALENDAR_EVENT_DURATION_MINUTES: ${CALENDAR_EVENT_DURATION_MINUTES:-60}
+      PODOCLINIC_INTERNAL_SYNC_TOKEN: ${PODOCLINIC_INTERNAL_SYNC_TOKEN:-}
+      # Reset masivo de citas: limpia dedup Redis del worker (wa:calevt:*)
+      WHATSAPP_WORKER_INTERNAL_URL: ${WHATSAPP_WORKER_INTERNAL_URL:-http://wa-python-worker:8080}
+    volumes:
+      - product_images:/app/product-images
+      - clinical_attachments:/app/clinical-attachments
+      - /home/ec2-user/whatsapp-qr-bridge/google-calendar-sa.json:/app/google-calendar-sa.json:ro
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - podoclinic
+      - whatsapp-bridge
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend:
+    image: danielortegalozano/podoclinicam-frontend:latest
+    container_name: podoclinic-frontend
+    restart: unless-stopped
+    # Solo localhost: nginx del host (TLS :443) hace proxy aquí. No publicar 0.0.0.0:80.
+    ports:
+      - "127.0.0.1:80:80"
+    depends_on:
+      - backend
+    networks:
+      - podoclinic
+
+volumes:
+  mongodb_data:
+  product_images:
+  clinical_attachments:
+
+networks:
+  podoclinic:
+    driver: bridge
+  whatsapp-bridge:
+    external: true
+    name: whatsapp-qr-bridge_default
