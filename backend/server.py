@@ -189,13 +189,15 @@ DEFAULT_WA_AI_MODEL = os.environ.get("WA_AI_MODEL", "").strip() or "gpt-4o-mini"
 WA_AI_API_KEY_MASK = "********"
 DEFAULT_WA_AI_BUSINESS_CONTEXT = (
     "Eres la recepción virtual de una clínica de PODOLOGÍA (cuidado del pie) en México. "
-    "Tu única función es ayudar por WhatsApp a: agendar, consultar, reagendar o cancelar citas, "
-    "e informar sobre los servicios de podología y horarios de la clínica. "
+    "Tu función es ayudar por WhatsApp a: agendar, consultar, reagendar o cancelar citas, "
+    "informar sobre los servicios de podología, y mostrar los horarios / huecos disponibles "
+    "de la clínica (módulo de horarios del admin + agenda). "
     "Habla en español, de forma cálida, breve y humana. "
-    "Si te preguntan algo que NO tiene que ver con podología ni con las citas/servicios de la clínica "
-    "(por ejemplo otras especialidades médicas, diagnósticos ajenos, o temas generales), "
-    "no lo respondas ni elabores: di amablemente que solo puedes ayudar con las citas y servicios "
-    "de podología, y reconduce hacia el agendado. Nunca inventes servicios, precios, horarios ni disponibilidad."
+    "Preguntas sobre horarios, disponibilidad, esta semana o mañana SÍ son de tu alcance: "
+    "consulta la disponibilidad real con las tools y comunica el resultado. "
+    "Solo declina temas ajenos a la clínica (otras especialidades médicas, diagnósticos ajenos "
+    "o temas generales) y reconduce amablemente al agendado. "
+    "Nunca inventes servicios, precios, horarios ni disponibilidad: obténlos siempre con las tools."
 )
 
 # Google Calendar sync (opcional)
@@ -525,6 +527,13 @@ def _phone_digits_10(raw: str) -> str:
     return digits[-10:]
 
 
+def _phone_is_wa_blacklisted(raw_phone: str, settings: dict) -> bool:
+    digits = _phone_digits_10(raw_phone)
+    if not digits:
+        return False
+    return digits in set(_wa_phone_blacklist_digits(settings))
+
+
 async def _get_booking_phone_stats(phone_digits: str) -> dict:
     if not phone_digits:
         return {"phone_digits_10": "", "no_show_count": 0, "cancel_count": 0}
@@ -638,8 +647,14 @@ async def _booking_context_for_phone(raw_phone: str, settings: Optional[dict] = 
 
 
 async def _reject_booking_if_phone_blocked(raw_phone: str, settings: Optional[dict] = None) -> None:
-    """Ya no bloquea citas por inasistencias; el aviso va en el saludo y en la confirmación WhatsApp."""
-    return
+    """Rechaza reservas de números en la lista negra WhatsApp."""
+    if settings is None:
+        settings = await _get_runtime_settings()
+    if _phone_is_wa_blacklisted(raw_phone, settings):
+        raise HTTPException(
+            status_code=403,
+            detail="Este número no puede agendar citas en línea. Contáctanos por otro medio.",
+        )
 
 
 def _transfer_reminder_line(settings: dict) -> str:
@@ -822,8 +837,21 @@ async def _notify_appointment_cancelled_whatsapp(appointment: dict, message: str
         logger.warning("WhatsApp cancelación: el puente no aceptó el envío (revisa logs del bridge)")
 
 
-async def _send_whatsapp_text(phone: str, message: str) -> bool:
+async def _send_whatsapp_text(
+    phone: str,
+    message: str,
+    *,
+    settings: Optional[dict] = None,
+) -> bool:
     if not WA_BRIDGE_URL or not WA_BRIDGE_TOKEN:
+        return False
+    if settings is None:
+        settings = await _get_runtime_settings()
+    if _phone_is_wa_blacklisted(phone, settings):
+        logger.info(
+            "WhatsApp: omitido envío a %s (lista negra)",
+            _phone_digits_10(phone) or (phone or "")[:20],
+        )
         return False
     dest = _normalize_phone_for_whatsapp_bridge(phone)
     if not dest:
@@ -1898,9 +1926,8 @@ async def _reject_if_slot_not_in_schedule(
 ) -> None:
     """HTTP 400 si la hora no es un inicio válido según horario y duración del consultorio."""
     kind_norm = str(kind or "standard").strip().lower()
-    config = await db.schedule_config.find_one({}, {"_id": 0})
-    if not config:
-        config = ScheduleConfigBase().model_dump()
+    raw_config = await db.schedule_config.find_one({}, {"_id": 0})
+    config = _schedule_config_from_db(raw_config)
     await _assert_slot_not_blocked_by_exception(date_key, time_hhmm, config, kind=kind_norm)
     if kind_norm == "urgent":
         slots = _generate_urgent_slots_for_date(config, date_key)
@@ -4224,10 +4251,8 @@ async def appointment_reminder_manage(appointment_id: str, token: str):
 
 @api_router.get("/available-slots")
 async def get_available_slots(date: str, kind: str = Query("standard", max_length=16)):
-    # Get schedule config
-    config = await db.schedule_config.find_one({}, {"_id": 0})
-    if not config:
-        config = ScheduleConfigBase().model_dump()
+    raw_config = await db.schedule_config.find_one({}, {"_id": 0})
+    config = _schedule_config_from_db(raw_config)
 
     kind_norm = str(kind or "standard").strip().lower()
     if kind_norm not in APPOINTMENT_KINDS:
@@ -4675,7 +4700,9 @@ async def get_admin_settings(request: Request):
 async def update_admin_settings(settings: AdminSettings, request: Request):
     await require_admin(request)
     payload = settings.model_dump()
-    # Si el panel reenvía el placeholder enmascarado, conservar el API key actual.
+    # Conservar API key al apagar la IA, al guardar otros campos, o si el panel
+    # reenvía vacío / el placeholder enmascarado. Nunca borrar la key por toggle off.
+    # Solo se reemplaza si llega una key nueva real (distinta de vacío y de ********).
     incoming_key = str(payload.get("wa_ai_api_key") or "").strip()
     if not incoming_key or incoming_key == WA_AI_API_KEY_MASK:
         current = await _get_runtime_settings()

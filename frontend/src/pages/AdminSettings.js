@@ -626,7 +626,8 @@ export default function AdminSettings() {
               Activa una recepción conversacional con ChatGPT para agendar citas por WhatsApp de forma
               natural. Cuando está <strong>apagada</strong>, el bot funciona con el menú determinista de siempre
               (plantilla de saludo de arriba). La IA solo se usa si está encendida <strong>y</strong> hay un API
-              key de OpenAI configurado.
+              key de OpenAI configurado. Apagar el interruptor <strong>no borra</strong> el API key: se conserva
+              para cuando vuelvas a encenderla.
             </p>
 
             <FlowStep
@@ -1049,8 +1050,9 @@ export default function AdminSettings() {
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Números a los que el bot <strong>no responderá</strong> (mensajes entrantes ignorados). Útil para
-              spam o contactos que no quieres atender por el árbol automático. Se guardan los últimos 10 dígitos
+              Números bloqueados: el bot <strong>no responderá</strong> mensajes entrantes y el sistema
+              <strong> no enviará</strong> confirmaciones, recordatorios ni cancelaciones por WhatsApp.
+              Útil para spam o contactos que no quieres atender. Se guardan los últimos 10 dígitos
               (México). Al pulsar <strong>Añadir</strong> o quitar un número, se guarda al instante en el servidor.
             </p>
             <div className="flex flex-wrap gap-3 items-end">

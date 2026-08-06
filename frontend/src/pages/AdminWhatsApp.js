@@ -158,6 +158,10 @@ export default function AdminWhatsApp() {
   const phone = status?.phone;
   const connection = status?.connection;
   const bridgeError = status?.error;
+  const lastCode = status?.lastDisconnectCode;
+  const lastMsg = status?.lastDisconnectMessage;
+  const reconnectPaused = Boolean(status?.reconnectPaused);
+  const is405 = Number(lastCode) === 405 || /405/.test(String(lastMsg || ''));
 
   return (
     <div data-testid="admin-whatsapp">
@@ -327,7 +331,17 @@ export default function AdminWhatsApp() {
                     </span>
                   ) : null}
                 </p>
-                {String(connection || '').toLowerCase() === 'close' ? (
+                {is405 || reconnectPaused ? (
+                  <p className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-left text-xs text-foreground">
+                    <strong>WhatsApp rechazó la conexión (405).</strong> No es un fallo del panel: la IP del servidor
+                    no puede abrir el WebSocket hacia Meta. <strong>No pulses Desvincular en bucle</strong> (empeora el
+                    bloqueo). Espera 15–60 minutos (o rota la IP del droplet) y luego una sola vez{' '}
+                    <strong>Desvincular y nuevo QR</strong>.
+                    {lastMsg ? (
+                      <span className="mt-1 block text-muted-foreground">{lastMsg}</span>
+                    ) : null}
+                  </p>
+                ) : String(connection || '').toLowerCase() === 'close' ? (
                   <p className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-left text-xs text-foreground">
                     <strong>Sesión cerrada (close).</strong> No es un fallo del panel: el cliente WhatsApp no está conectado.
                     Cierra este cuadro y pulsa <strong>Desvincular y nuevo QR</strong> (borra la sesión en el servidor y pide un código

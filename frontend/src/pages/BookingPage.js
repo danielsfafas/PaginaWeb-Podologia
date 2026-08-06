@@ -11,7 +11,7 @@ import { CheckCircle, Clock, CalendarIcon, User, Mail, Phone, FileText } from 'l
 import { format, addDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { toast } from 'sonner';
-import { calendarDayKeyInClinic, todayYmdInClinic } from '../lib/clinicTime';
+import { calendarDayKeyInClinic, calendarIsoWeekdayFromYmd, todayYmdInClinic } from '../lib/clinicTime';
 
 export default function BookingPage() {
   const navigate = useNavigate();
@@ -77,10 +77,11 @@ export default function BookingPage() {
 
   const isDateDisabled = (date) => {
     const ymd = calendarDayKeyInClinic(date);
-    if (ymd && ymd < todayYmdInClinic()) return true;
+    if (!ymd) return true;
+    if (ymd < todayYmdInClinic()) return true;
     if (!schedule) return false;
-    const dayOfWeek = date.getDay();
-    const isoDay = dayOfWeek === 0 ? 7 : dayOfWeek;
+    const isoDay = calendarIsoWeekdayFromYmd(ymd);
+    if (!Number.isFinite(isoDay)) return true;
     return !schedule.working_days.includes(isoDay);
   };
 
